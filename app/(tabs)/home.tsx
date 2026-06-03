@@ -20,13 +20,10 @@ export default function HomeScreen() {
   return (
     <View className="flex-1 bg-gray-50 dark:bg-slate-950">
       <ScrollView className="flex-1" contentContainerStyle={{ padding: 16 }}>
-        {/* User Greeting */}
         <Text className="text-xl font-bold text-gray-900 dark:text-white mb-4">Hello, Vikram</Text>
 
-        {/* Profile Strength */}
         <ProfileStrengthCard />
 
-        {/* Recommended Jobs Header */}
         <View className="flex-row justify-between items-center mb-4">
           <Text className="text-lg font-bold text-gray-900 dark:text-white">Recommended for you</Text>
           <TouchableOpacity>
@@ -34,14 +31,12 @@ export default function HomeScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* Job List */}
         <View>
           {MOCK_JOBS.map((job) => (
             <JobCard key={job.id} job={job} onPress={setSelectedJob} />
           ))}
         </View>
 
-        {/* Companies Hiring */}
         <Text className="text-lg font-bold text-gray-900 dark:text-white mt-4 mb-5">Companies hiring near you</Text>
 
         <View className="flex-row justify-between pb-8 px-2">

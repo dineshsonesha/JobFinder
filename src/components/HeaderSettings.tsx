@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Alert, Modal, Platform, Pressable, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useColorScheme } from 'nativewind';
+import { router } from 'expo-router';
 
 export default function HeaderSettings() {
   const [visible, setVisible] = useState(false);

@@ -26,7 +26,7 @@ export default function TabLayout() {
       tabBarActiveTintColor: isDark ? '#38bdf8' : '#0369a1',
       tabBarInactiveTintColor: isDark ? '#64748b' : '#64748b',
     }}>
-      <Tabs.Screen name="index" options={{ 
+      <Tabs.Screen name="home" options={{ 
         title: 'Home',
         tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? "home" : "home-outline"} size={24} color={color} />
       }} />
