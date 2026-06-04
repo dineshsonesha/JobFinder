@@ -1,23 +1,92 @@
-import { useState } from 'react';
-import { View, Text, FlatList, TouchableOpacity, TextInput } from 'react-native';
+import { useState, useCallback } from 'react';
+import { View, Text, FlatList, TouchableOpacity, TextInput, ActivityIndicator, RefreshControl, ScrollView } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import JobCard from '../../src/components/JobCard';
 import JobDetailSheet from '../../src/components/JobDetailSheet';
-import { MOCK_JOBS } from '../../src/utils/mockData';
+import { getJobs, getProfile } from '../../src/utils/api';
 import EmptyState from '../../src/components/EmptyState';
 import { Job } from '../../src/types/job';
 
-const FILTERS = ['Full-time', 'Remote', 'Fresher ok'];
+const FILTERS = ['Full-time', 'Contract', 'Remote', 'Hybrid', 'On-site'];
+const SORT_OPTIONS = [
+  { label: 'Newest', value: 'newest' },
+  { label: 'Salary (High-Low)', value: 'salary' },
+];
 
 export default function JobsScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFilter, setSelectedFilter] = useState<string | null>(null);
+  const [sortBy, setSortBy] = useState('newest');
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
-  const relatedJobs = MOCK_JOBS.filter((job) => job.id !== selectedJob?.id);
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [user, setUser] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchData();
+    }, [])
+  );
+
+  const fetchData = async () => {
+    try {
+      const [jobsData, profileData] = await Promise.all([getJobs(), getProfile()]);
+      setJobs(jobsData);
+      setUser(profileData);
+    } catch (error) {
+      console.error('Error fetching data:', error);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
+  const onRefresh = () => {
+    setRefreshing(true);
+    fetchData();
+  };
 
   const toggleFilter = (filter: string) => {
     setSelectedFilter(selectedFilter === filter ? null : filter);
   };
+
+  const filteredJobs = jobs
+    .filter((job) => {
+      const matchesSearch = 
+        job.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        job.company.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        job.description.toLowerCase().includes(searchQuery.toLowerCase());
+      
+      const matchesFilter = !selectedFilter || 
+        job.type === selectedFilter || 
+        job.workType === selectedFilter;
+      
+      return matchesSearch && matchesFilter;
+    })
+    .sort((a, b) => {
+      if (sortBy === 'salary') {
+        // Simple numeric extraction from salary string (e.g. "INR 18-25LPA")
+        const getVal = (s: string) => {
+          const match = s.match(/\d+/);
+          return match ? parseInt(match[0]) : 0;
+        };
+        return getVal(b.salary) - getVal(a.salary);
+      }
+      // Default newest (based on postedAt or createdAt)
+      return new Date(b.postedAt || 0).getTime() - new Date(a.postedAt || 0).getTime();
+    });
+
+  const relatedJobs = jobs.filter((job) => job._id !== selectedJob?._id);
+
+  if (loading && !refreshing) {
+    return (
+      <View className="flex-1 justify-center items-center bg-gray-50 dark:bg-slate-950">
+        <ActivityIndicator size="large" color="#0369a1" />
+      </View>
+    );
+  }
 
   return (
     <View className="flex-1 bg-gray-50 dark:bg-slate-950 border-t border-gray-100 dark:border-slate-800">
@@ -29,62 +98,71 @@ export default function JobsScreen() {
           <TextInput
             className="flex-1 ml-2 text-base text-gray-800 dark:text-gray-200"
             placeholder="Role, company, keyword..."
-            placeholderTextColor="#9ca3af"
             value={searchQuery}
             onChangeText={setSearchQuery}
           />
         </View>
 
-        <View className="flex-row gap-2 mb-2">
-          {selectedFilter ? (
-            <TouchableOpacity
-              className="flex-row items-center border border-red-200 bg-red-50 dark:bg-red-950/40 px-3 py-1.5 rounded-lg"
-              onPress={() => setSelectedFilter(null)}
+        <View className="flex-row items-center justify-between mb-2">
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            {FILTERS.map((filter) => {
+              const isSelected = selectedFilter === filter;
+              return (
+                <TouchableOpacity
+                  key={filter}
+                  onPress={() => toggleFilter(filter)}
+                  className={`px-4 py-1.5 rounded-full border ${
+                    isSelected 
+                      ? 'bg-sky-700 border-sky-700' 
+                      : 'bg-white dark:bg-slate-900 border-gray-200 dark:border-slate-800'
+                  }`}
+                >
+                  <Text className={`font-semibold text-xs ${isSelected ? 'text-white' : 'text-gray-700 dark:text-gray-300'}`}>
+                    {filter}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        </View>
+
+        <View className="flex-row items-center mt-1">
+          <Text className="text-[10px] font-bold text-slate-500 mr-2">SORT BY:</Text>
+          {SORT_OPTIONS.map((opt) => (
+            <TouchableOpacity 
+              key={opt.value} 
+              onPress={() => setSortBy(opt.value)}
+              className="mr-4"
             >
-              <Ionicons name="close" size={16} color="#ef4444" />
-              <Text className="ml-1 text-red-600 dark:text-red-400 font-semibold text-sm">Clear</Text>
+              <Text className={`text-xs font-bold ${sortBy === opt.value ? 'text-sky-700 underline' : 'text-slate-400'}`}>
+                {opt.label}
+              </Text>
             </TouchableOpacity>
-          ) : (
-            <TouchableOpacity className="flex-row items-center border border-gray-300 dark:border-slate-600 px-3 py-1.5 rounded-lg">
-              <Ionicons name="options-outline" size={16} color="#4b5563" />
-              <Text className="ml-1 text-gray-700 dark:text-gray-300 font-semibold text-sm">Filters</Text>
-            </TouchableOpacity>
-          )}
-
-          {FILTERS.map((filter) => {
-            const isSelected = selectedFilter === filter;
-
-            return (
-              <TouchableOpacity
-                key={filter}
-                onPress={() => toggleFilter(filter)}
-                className={`px-3 py-1.5 rounded-lg ${
-                  isSelected
-                    ? 'bg-sky-700 dark:bg-sky-600 border border-sky-700 dark:border-sky-600'
-                    : 'bg-gray-100 dark:bg-slate-900 border border-transparent dark:border-slate-700'
-                }`}
-              >
-                <Text className={`font-semibold text-sm ${isSelected ? 'text-white' : 'text-gray-700 dark:text-gray-300'}`}>
-                  {filter}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
+          ))}
         </View>
       </View>
 
       <View className="flex-1 px-4">
         <Text className="text-gray-600 dark:text-gray-400 my-4 text-sm font-medium">
-          248 results - Pune
+          {filteredJobs.length} results found
         </Text>
 
         <FlatList
-          data={MOCK_JOBS}
-          keyExtractor={(item) => item.id}
-          renderItem={({ item }) => <JobCard job={item} onPress={setSelectedJob} />}
+          data={filteredJobs}
+          keyExtractor={(item) => item._id || item.id}
+          renderItem={({ item }) => (
+            <JobCard 
+              job={item} 
+              onPress={setSelectedJob} 
+              isSavedInitial={user?.savedJobs?.some((id: any) => (id._id || id) === (item._id || item.id))}
+            />
+          )}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ paddingBottom: 24 }}
-          ListEmptyComponent={<EmptyState title="No Jobs Available" message="Check back later for new opportunities." />}
+          ListEmptyComponent={<EmptyState title="No Jobs Found" message="Try adjusting your search or filters." />}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#0369a1']} />
+          }
         />
       </View>
 

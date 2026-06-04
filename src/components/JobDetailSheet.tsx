@@ -1,7 +1,9 @@
-import { Modal, Pressable, ScrollView, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Text, TouchableOpacity, useWindowDimensions, View, Alert, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useColorScheme } from 'nativewind';
 import { Job } from '../types/job';
+import { applyToJob, saveJob, unsaveJob } from '../utils/api';
+import { useState } from 'react';
 
 interface JobDetailSheetProps {
   visible: boolean;
@@ -23,9 +25,38 @@ export default function JobDetailSheet({
   const iconColor = colorScheme === 'dark' ? '#38bdf8' : '#0369a1';
   const mutedIconColor = colorScheme === 'dark' ? '#94a3b8' : '#475569';
 
+  const [applying, setApplying] = useState(false);
+  const [saving, setSaving] = useState(false);
+
   if (!job) {
     return null;
   }
+
+  const handleApply = async () => {
+    setApplying(true);
+    try {
+      await applyToJob(job._id || job.id);
+      Alert.alert('Success', `You have successfully applied for the ${job.title} position at ${job.company}.`);
+    } catch (error) {
+      console.error('Error applying for job:', error);
+      Alert.alert('Error', 'Failed to apply for job. Please try again.');
+    } finally {
+      setApplying(false);
+    }
+  };
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      await saveJob(job._id || job.id);
+      Alert.alert('Success', 'Job saved to your profile.');
+    } catch (error) {
+      console.error('Error saving job:', error);
+      Alert.alert('Error', 'Failed to save job.');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const requirements = job.requirements || [
     'Build responsive user interfaces with clean, reusable components.',
@@ -128,7 +159,7 @@ export default function JobDetailSheet({
               >
                 {relatedJobs.map((item) => (
                   <TouchableOpacity
-                    key={item.id}
+                    key={item._id || item.id}
                     className="w-56 rounded-xl border border-gray-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900"
                     onPress={() => onSelectJob(item)}
                   >
@@ -153,12 +184,30 @@ export default function JobDetailSheet({
           </ScrollView>
 
           <View className="absolute bottom-0 left-0 right-0 flex-row gap-3 border-t border-gray-200 bg-white px-4 pt-3 pb-5 dark:border-slate-800 dark:bg-slate-950">
-            <TouchableOpacity className="h-12 flex-1 flex-row items-center justify-center rounded-md bg-sky-700 dark:bg-sky-600">
-              <Text className="mr-2 text-sm font-black text-white">Easy Apply</Text>
-              <Ionicons name="send-outline" size={15} color="#ffffff" />
+            <TouchableOpacity 
+              className="h-12 flex-1 flex-row items-center justify-center rounded-md bg-sky-700 dark:bg-sky-600"
+              onPress={handleApply}
+              disabled={applying}
+            >
+              {applying ? (
+                <ActivityIndicator color="#ffffff" />
+              ) : (
+                <>
+                  <Text className="mr-2 text-sm font-black text-white">Easy Apply</Text>
+                  <Ionicons name="send-outline" size={15} color="#ffffff" />
+                </>
+              )}
             </TouchableOpacity>
-            <TouchableOpacity className="h-12 w-12 items-center justify-center rounded-md border border-gray-200 dark:border-slate-700">
-              <Ionicons name="bookmark-outline" size={22} color={iconColor} />
+            <TouchableOpacity 
+              className="h-12 w-12 items-center justify-center rounded-md border border-gray-200 dark:border-slate-700"
+              onPress={handleSave}
+              disabled={saving}
+            >
+              {saving ? (
+                <ActivityIndicator color={iconColor} />
+              ) : (
+                <Ionicons name="bookmark-outline" size={22} color={iconColor} />
+              )}
             </TouchableOpacity>
             <TouchableOpacity className="h-12 w-12 items-center justify-center rounded-md border border-gray-200 dark:border-slate-700">
               <Ionicons name="share-social-outline" size={22} color={iconColor} />

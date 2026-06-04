@@ -1,12 +1,67 @@
-import { View, Text, ScrollView } from 'react-native';
+import { View, Text, ScrollView, ActivityIndicator, Alert } from 'react-native';
 import { useLocalSearchParams, Stack } from 'expo-router';
-import { MOCK_JOBS } from '../../src/utils/mockData';
+import { useState, useEffect } from 'react';
+import { getJobById, applyToJob, saveJob } from '../../src/utils/api';
 import Button from '../../src/components/Button';
 import EmptyState from '../../src/components/EmptyState';
+import { Job } from '../../src/types/job';
 
 export default function JobDetailsScreen() {
   const { id } = useLocalSearchParams();
-  const job = MOCK_JOBS.find(j => j.id === id);
+  const [job, setJob] = useState<Job | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [actionLoading, setActionLoading] = useState(false);
+
+  useEffect(() => {
+    if (id) {
+      fetchJobDetails();
+    }
+  }, [id]);
+
+  const fetchJobDetails = async () => {
+    try {
+      const data = await getJobById(id as string);
+      setJob(data);
+    } catch (error) {
+      console.error('Error fetching job details:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleApply = async () => {
+    if (!job) return;
+    setActionLoading(true);
+    try {
+      await applyToJob(job._id || job.id);
+      Alert.alert('Success', `You have successfully applied for the ${job.title} position.`);
+    } catch (error) {
+      Alert.alert('Error', 'Failed to apply for job.');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleSave = async () => {
+    if (!job) return;
+    setActionLoading(true);
+    try {
+      await saveJob(job._id || job.id);
+      Alert.alert('Success', 'Job saved successfully.');
+    } catch (error) {
+      Alert.alert('Error', 'Failed to save job.');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <View className="flex-1 justify-center items-center bg-white dark:bg-slate-950">
+        <ActivityIndicator size="large" color="#0369a1" />
+      </View>
+    );
+  }
 
   if (!job) {
     return <EmptyState title="Job Not Found" message="The job you are looking for does not exist." />;
@@ -40,8 +95,19 @@ export default function JobDetailsScreen() {
 
       {/* Fixed bottom action buttons */}
       <View className="p-4 border-t border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-950 flex-row gap-4 pb-8">
-        <Button title="Save Job" variant="outline" className="flex-1 inline-flex p-0 m-0 w-[45%]" />
-        <Button title="Apply Now" className="flex-1 inline-flex p-0 m-0 w-[45%]"  />
+        <Button 
+          title="Save Job" 
+          variant="outline" 
+          className="flex-1 inline-flex p-0 m-0 w-[45%]" 
+          onPress={handleSave}
+          disabled={actionLoading}
+        />
+        <Button 
+          title="Apply Now" 
+          className="flex-1 inline-flex p-0 m-0 w-[45%]"  
+          onPress={handleApply}
+          disabled={actionLoading}
+        />
       </View>
     </View>
   );

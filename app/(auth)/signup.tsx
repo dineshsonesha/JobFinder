@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -7,13 +8,41 @@ import {
   TextInput,
   TouchableOpacity,
   View,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { register } from '../../src/utils/api';
 
 export default function SignupScreen() {
   const [showPassword, setShowPassword] = useState(false);
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const handleSignup = async () => {
+    if (!name || !email || !password) {
+      Alert.alert('Error', 'Please fill in all fields');
+      return;
+    }
+
+    if (password.length < 6) {
+      Alert.alert('Error', 'Password must be at least 6 characters');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await register({ name, email, password });
+      router.replace('/home');
+    } catch (error: any) {
+      Alert.alert('Signup Failed', error.response?.data?.message || 'Something went wrong');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <SafeAreaView className="flex-1 bg-gray-50 dark:bg-slate-950">
@@ -52,8 +81,21 @@ export default function SignupScreen() {
               Join JobConnect to discover curated jobs, save opportunities, and track applications.
             </Text>
 
-            <AuthInput icon="person-outline" label="Full Name" placeholder="John Doe" />
-            <AuthInput icon="mail-outline" label="Email Address" placeholder="john@example.com" keyboardType="email-address" />
+            <AuthInput 
+              icon="person-outline" 
+              label="Full Name" 
+              placeholder="John Doe" 
+              value={name}
+              onChangeText={setName}
+            />
+            <AuthInput 
+              icon="mail-outline" 
+              label="Email Address" 
+              placeholder="john@example.com" 
+              keyboardType="email-address" 
+              value={email}
+              onChangeText={setEmail}
+            />
             <AuthInput
               icon="lock-closed-outline"
               label="Password"
@@ -61,30 +103,24 @@ export default function SignupScreen() {
               secureTextEntry={!showPassword}
               rightIcon={showPassword ? 'eye-outline' : 'eye-off-outline'}
               onRightPress={() => setShowPassword((value) => !value)}
+              value={password}
+              onChangeText={setPassword}
             />
 
             <TouchableOpacity
               className="mt-3 flex-row items-center justify-center rounded-xl bg-sky-700 dark:bg-sky-600"
               style={{ height: 48 }}
-              onPress={() => router.replace('/home')}
+              onPress={handleSignup}
+              disabled={loading}
             >
-              <Text className="mr-2 text-sm font-black text-white">Create Account</Text>
-              <Ionicons name="arrow-forward" size={16} color="#ffffff" />
-            </TouchableOpacity>
-
-            <View className="my-6 flex-row items-center">
-              <View className="h-px flex-1 bg-gray-200 dark:bg-slate-700" />
-              <Text className="px-4 text-[10px] font-semibold text-slate-500 dark:text-slate-400">OR</Text>
-              <View className="h-px flex-1 bg-gray-200 dark:bg-slate-700" />
-            </View>
-
-            <TouchableOpacity
-              className="flex-row items-center justify-center rounded-xl border border-gray-300 bg-white dark:border-slate-700 dark:bg-slate-950"
-              style={{ height: 48 }}
-              onPress={() => router.replace('/home')}
-            >
-              <Ionicons name="logo-google" size={18} color="#4285F4" />
-              <Text className="ml-3 text-xs font-bold text-gray-950 dark:text-white">Continue with Google</Text>
+              {loading ? (
+                <ActivityIndicator color="#ffffff" />
+              ) : (
+                <>
+                  <Text className="mr-2 text-sm font-black text-white">Create Account</Text>
+                  <Ionicons name="arrow-forward" size={16} color="#ffffff" />
+                </>
+              )}
             </TouchableOpacity>
           </View>
 
@@ -108,6 +144,8 @@ interface AuthInputProps {
   secureTextEntry?: boolean;
   keyboardType?: 'default' | 'email-address';
   onRightPress?: () => void;
+  value: string;
+  onChangeText: (text: string) => void;
 }
 
 function AuthInput({
@@ -118,6 +156,8 @@ function AuthInput({
   secureTextEntry,
   keyboardType = 'default',
   onRightPress,
+  value,
+  onChangeText,
 }: AuthInputProps) {
   return (
     <View className="mb-4">
@@ -131,6 +171,8 @@ function AuthInput({
           secureTextEntry={secureTextEntry}
           keyboardType={keyboardType}
           autoCapitalize="none"
+          value={value}
+          onChangeText={onChangeText}
         />
         {rightIcon && (
           <TouchableOpacity onPress={onRightPress}>
